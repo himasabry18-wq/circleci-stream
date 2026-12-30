@@ -3,28 +3,32 @@ set +e
 MAIN_PID=$$
 # v16: الأسرار من env المحرك (GitHub Secrets / CircleCI env vars)
 RAW_INPUT="$INPUT_URL"
-LOGO_URL=$(echo "aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL1NVUEVSVFYxOC9yZXN0cmVhbS1hcHAvbWFpbi9sb2dvMS5wbmc=" | base64 -d)
+LOGO_URL=$(echo "aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL1NVUEVSVFYxOC9yZXN0cmVhbS1hcHAvbWFpbi9sb2dvMjIucG5n" | base64 -d)
 LOGO_CUSTOM="0"
+LOGO_SAVED="0"
 GH_USER="himasabry18-wq"
 CHAT_ID="7251692734"
 REPO_NAME="circleci-stream"
-CHANNEL_NAME=$(echo "2YLZhtin2KkgMSAoU3VwZXIgMSk=" | base64 -d)
+CHANNEL_NAME=$(echo "2YLZhtin2KkgMiAoU3VwZXIgMik=" | base64 -d)
 MODE="logo"
 QUALITY="1080p"
 LATENCY_MODE="balanced"
-# v15.8: موضع اللوجو حسب مصدره: المحفوظ في مكانه الأصلي (v15.6)،
-# والمخصص بس هو اللي نازل شمال لتحت عشان يغطي لوجو beIN.
-if [ "$LOGO_CUSTOM" = "1" ]; then
+# v16.5-logo-exact: لوجوهات القنوات الـ12 واللوجو المحفوظ (🖼️)
+# بخط اللوجو الأصلي حرفياً من ملف v15.1 الشغال (تحميل وقصّ
+# ومقاس ومكان)، والرابط المخصص الجديد بس بضبط تغطية beIN.
+if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
   # v15.13: تكبير ارتفاع اللوجو المخصص لفوق سنة بسيطة مع تثبيت العرض والقاع؛ المحفوظ زي ما هو
   LOGO_POS_2160="overlay=W-w-180:150"; LOGO_POS_1080="overlay=W-w-90:75"; LOGO_POS_720="overlay=W-w-60:49"
   LOGO_SCALE_2160="scale=w='if(gt(iw/ih,3),450,round(iw*68/ih))':h='if(gt(iw/ih,3),68,68)'"
   LOGO_SCALE_1080="scale=w='if(gt(iw/ih,3),225,round(iw*34/ih))':h='if(gt(iw/ih,3),34,34)'"
   LOGO_SCALE_720="scale=w='if(gt(iw/ih,3),150,round(iw*23/ih))':h='if(gt(iw/ih,3),23,23)'"
 else
-  LOGO_POS_2160="overlay=W-w-100:128"; LOGO_POS_1080="overlay=W-w-50:64"; LOGO_POS_720="overlay=W-w-35:43"
-  LOGO_SCALE_2160="scale=w='if(gt(iw/ih,3),470,round(iw*68/ih))':h='if(gt(iw/ih,3),56,68)'"
-  LOGO_SCALE_1080="scale=w='if(gt(iw/ih,3),235,round(iw*34/ih))':h='if(gt(iw/ih,3),28,34)'"
-  LOGO_SCALE_720="scale=w='if(gt(iw/ih,3),157,round(iw*23/ih))':h='if(gt(iw/ih,3),19,23)'"
+  # v16.5-logo-exact: لوجوهات القنوات واللوجو المحفوظ حرفياً زي ملف
+  # المستخدم الشغال (v15.1): ارتفاع ثابت ومكان أصلي، من غير صندوق.
+  LOGO_POS_2160="overlay=W-w-100:48"; LOGO_POS_1080="overlay=W-w-50:24"; LOGO_POS_720="overlay=W-w-35:20"
+  LOGO_SCALE_2160="scale=-1:170"
+  LOGO_SCALE_1080="scale=-1:85"
+  LOGO_SCALE_720="scale=-1:55"
 fi
 STREAM_START_EPOCH=$(date +%s)
 FIRST_FRAME_EPOCH=""
@@ -83,12 +87,23 @@ if [ "$IS_PREEMP" = "1" ]; then
   sleep 15
 else
   if [ -n "$MAC_ADDRESS" ]; then MAC_STATUS="موجود ✅"; else MAC_STATUS="غير موجود ❌"; fi
-  send_tg "⚙️ المكينة (<code>${REPO_NAME}</code>) تبدأ الآن لقناة: <b>${CHANNEL_NAME}</b> 📡%0Aالجودة: <b>${QUALITY}</b>%0A🔑 الماك: <b>${MAC_STATUS}</b> | الإصدار: <b>v16-circleci-backup</b>%0A⚡ وضع التأخير: <b>${LAT_TXT}</b>"
+  send_tg "⚙️ المكينة (<code>${REPO_NAME}</code>) تبدأ الآن لقناة: <b>${CHANNEL_NAME}</b> 📡%0Aالجودة: <b>${QUALITY}</b>%0A🔑 الماك: <b>${MAC_STATUS}</b> | الإصدار: <b>v16.5-logo-exact</b>%0A⚡ وضع التأخير: <b>${LAT_TXT}</b>"
 fi
 
 if [ "$MODE" = "logo" ]; then
-  curl -sL -k -o raw_logo.png "$LOGO_URL" >/dev/null 2>&1
-  # v16-circleci-backup: قصّ الهوامش الشفافة حوالين اللوجو قبل التركيب.
+if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
+  # v16.2: تحميل اللوجو بـ User-Agent متصفح وإعادة محاولة، وتنبيه صريح لو فشل
+  # (قبل كده كان بيتبدل بصورة شفافة بصمت فالبث يطلع من غير لوجو من غير ما تعرف)
+  LOGO_HTTP="000"
+  for _ua in "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" "VLC/3.0.20 LibVLC/3.0.20"; do
+    LOGO_HTTP=$(curl -sL -k --retry 2 --connect-timeout 10 --max-time 30 -A "$_ua" -H "Accept: image/png,image/jpeg,image/webp,image/gif,*/*" -o raw_logo.png -w "%{http_code}" "$LOGO_URL" 2>/dev/null)
+    if [ "$LOGO_HTTP" = "200" ] && [ -s raw_logo.png ] && file raw_logo.png 2>/dev/null | grep -qE 'image|bitmap'; then break; fi
+  done
+  if [ ! -s raw_logo.png ] || ! file raw_logo.png 2>/dev/null | grep -qE 'image|bitmap'; then
+    send_tg "⚠️ <b>تنبيه اللوجو:</b> تعذر تحميل صورة اللوجو على المكينة (HTTP ${LOGO_HTTP})، فالبث هيكمل من غير لوجو. غالباً موقع رفع الصورة حاظر سيرفرات GitHub أو الرابط انتهى. احفظ اللوجو تاني برابط مباشر من موقع تاني وجرّب."
+  fi
+  # v16.5-logo-exact: استعادة مسافات كود قص اللوجو اللي اتكسرت في إعادة هيكلة v16 (كان بيقع بـ IndentationError فيفضل اللوجو بهوامشه الشفافة ويتصغر لحد ما يختفي)
+  # قصّ الهوامش الشفافة حوالين اللوجو قبل التركيب.
   # v15.4: الحجم بارتفاع 40 عند 1080p ومكان 64 من فوق، زي مظهر اللوجو المحفوظ،
   # عشان اللوجو العريض من رابط مخصص يطلع بنفس مقاس اللوجو المحفوظ بالظبط.
   # الطريقة القديمة كانت بتفك PNG يدوياً وبتفترض RGBA من غير فلاتر صفوف،
@@ -99,44 +114,85 @@ if [ "$MODE" = "logo" ]; then
   python3 -c "
 import subprocess
 try:
-probe = subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0','raw_logo.png'], capture_output=True, text=True, timeout=20)
-w, h = [int(x) for x in probe.stdout.strip().split(',')[:2]]
-dw = min(w, 1000)
-dh = max(1, round(h * dw / w))
-dec = subprocess.run(['ffmpeg','-v','error','-i','raw_logo.png','-frames:v','1','-vf','scale=%d:%d,format=rgba' % (dw, dh),'-f','rawvideo','-'], capture_output=True, timeout=30)
-raw = dec.stdout
-stride = dw * 4
-min_x, max_x, min_y, max_y = dw, -1, dh, -1
-for y in range(dh):
-    row = raw[y*stride:(y+1)*stride]
-    if len(row) < stride: break
-    alphas = row[3::4]
-    xs = [x for x, a in enumerate(alphas) if a > 15]
-    if xs:
-        if xs[0] < min_x: min_x = xs[0]
-        if xs[-1] > max_x: max_x = xs[-1]
-        if y < min_y: min_y = y
-        if y > max_y: max_y = y
-if max_x >= 0 and (max_x - min_x + 1 < dw * 0.99 or max_y - min_y + 1 < dh * 0.99):
-    sx = w / dw; sy = h / dh
-    cx = max(0, int(min_x * sx)); cy = max(0, int(min_y * sy))
-    cw = min(w - cx, max(1, round((max_x - min_x + 1) * sx)))
-    ch = min(h - cy, max(1, round((max_y - min_y + 1) * sy)))
-    r = subprocess.run(['ffmpeg','-v','error','-i','raw_logo.png','-frames:v','1','-vf','crop=%d:%d:%d:%d,format=rgba' % (cw, ch, cx, cy),'logo.png','-y'], timeout=30)
-    if r.returncode != 0:
-        subprocess.run(['cp','raw_logo.png','logo.png'])
+    probe = subprocess.run(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','csv=p=0','raw_logo.png'], capture_output=True, text=True, timeout=20)
+    w, h = [int(x) for x in probe.stdout.strip().split(',')[:2]]
+    dw = min(w, 1000)
+    dh = max(1, round(h * dw / w))
+    dec = subprocess.run(['ffmpeg','-v','error','-i','raw_logo.png','-frames:v','1','-vf','scale=%d:%d,format=rgba' % (dw, dh),'-f','rawvideo','-'], capture_output=True, timeout=30)
+    raw = dec.stdout
+    stride = dw * 4
+    min_x, max_x, min_y, max_y = dw, -1, dh, -1
+    for y in range(dh):
+        row = raw[y*stride:(y+1)*stride]
+        if len(row) < stride: break
+        alphas = row[3::4]
+        xs = [x for x, a in enumerate(alphas) if a > 15]
+        if xs:
+            if xs[0] < min_x: min_x = xs[0]
+            if xs[-1] > max_x: max_x = xs[-1]
+            if y < min_y: min_y = y
+            if y > max_y: max_y = y
+    if max_x >= 0 and (max_x - min_x + 1 < dw * 0.99 or max_y - min_y + 1 < dh * 0.99):
+        sx = w / dw; sy = h / dh
+        cx = max(0, int(min_x * sx)); cy = max(0, int(min_y * sy))
+        cw = min(w - cx, max(1, round((max_x - min_x + 1) * sx)))
+        ch = min(h - cy, max(1, round((max_y - min_y + 1) * sy)))
+        r = subprocess.run(['ffmpeg','-v','error','-i','raw_logo.png','-frames:v','1','-vf','crop=%d:%d:%d:%d,format=rgba' % (cw, ch, cx, cy),'logo.png','-y'], timeout=30)
+        if r.returncode != 0:
+            subprocess.run(['cp','raw_logo.png','logo.png'])
+        else:
+            print('logo-trim: %dx%d -> crop %dx%d+%d+%d' % (w, h, cw, ch, cx, cy))
     else:
-        print('logo-trim: %dx%d -> crop %dx%d+%d+%d' % (w, h, cw, ch, cx, cy))
-else:
-    subprocess.run(['cp','raw_logo.png','logo.png'])
+        subprocess.run(['cp','raw_logo.png','logo.png'])
 except Exception as e:
-print('logo-trim fallback:', e)
-subprocess.run(['cp','raw_logo.png','logo.png'])
+    print('logo-trim fallback:', e)
+    subprocess.run(['cp','raw_logo.png','logo.png'])
 " 2>&1 | head -n 2
   if [ ! -s logo.png ]; then cp raw_logo.png logo.png 2>/dev/null; fi
   if ! file logo.png 2>/dev/null | grep -qE 'image|bitmap'; then
 echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==" | base64 -d > logo.png
   fi
+else
+  # v16.5-logo-exact: تحميل وقصّ اللوجو المحفوظ/القنوات حرفياً من v15.1
+  curl -sL -k -o raw_logo.png "$LOGO_URL" >/dev/null 2>&1
+  python3 -c "
+import zlib, struct, subprocess
+try:
+    with open('raw_logo.png', 'rb') as f: data = f.read()
+    pos = 8; idat = b''
+    while pos < len(data):
+        l, = struct.unpack('>I', data[pos:pos+4]); t = data[pos+4:pos+8]
+        if t == b'IDAT': idat += data[pos+8:pos+8+l]
+        pos += 8 + l + 4
+    raw = zlib.decompress(idat)
+    width, height = struct.unpack('>II', data[16:24])
+    stride = 1 + width * 4
+    min_x, max_x, min_y, max_y = width, 0, height, 0
+    found = False
+    for y in range(height):
+        row = raw[y*stride + 1 : (y+1)*stride]
+        alphas = row[3::4]
+        for x, a in enumerate(alphas):
+            if a > 15:
+                found = True
+                if x < min_x: min_x = x
+                if x > max_x: max_x = x
+                if y < min_y: min_y = y
+                if y > max_y: max_y = y
+    if found and (max_x - min_x < width - 10 or max_y - min_y < height - 10):
+        cw = max_x - min_x + 1
+        ch = max_y - min_y + 1
+        subprocess.run(['ffmpeg', '-v', 'error', '-i', 'raw_logo.png', '-vf', f'crop={cw}:{ch}:{min_x}:{min_y}', 'logo.png', '-y'])
+    else:
+        subprocess.run(['cp', 'raw_logo.png', 'logo.png'])
+except Exception:
+    subprocess.run(['cp', 'raw_logo.png', 'logo.png'])
+" 2>/dev/null
+  if [ ! -s logo.png ]; then cp raw_logo.png logo.png 2>/dev/null; fi
+  if ! file logo.png 2>/dev/null | grep -qE 'image|bitmap'; then
+    echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==" | base64 -d > logo.png
+  fi
+fi
 fi
 
 ALL_SRC="$RAW_INPUT $BACKUP1_URL $BACKUP2_URL $MV_URLS"
@@ -287,44 +343,44 @@ user = os.environ.get('GH_USER', '')
 repo = os.environ.get('REPO_NAME', '')
 req_id = str(int(time.time())) + '-' + str(random.randint(100000, 999999))
 def api(method, path, payload=None):
-data = json.dumps(payload).encode() if payload is not None else None
-req = urllib.request.Request('https://api.github.com/repos/' + user + '/' + repo + '/contents/' + path, data=data, method=method)
-req.add_header('Authorization', 'token ' + gh)
-req.add_header('Accept', 'application/vnd.github.v3+json')
-if data:
-    req.add_header('Content-Type', 'application/json')
-try:
-    with urllib.request.urlopen(req, timeout=15) as r:
-        return r.status, json.loads(r.read().decode() or '{}')
-except urllib.error.HTTPError as e:
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request('https://api.github.com/repos/' + user + '/' + repo + '/contents/' + path, data=data, method=method)
+    req.add_header('Authorization', 'token ' + gh)
+    req.add_header('Accept', 'application/vnd.github.v3+json')
+    if data:
+        req.add_header('Content-Type', 'application/json')
     try:
-        return e.code, json.loads(e.read().decode() or '{}')
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status, json.loads(r.read().decode() or '{}')
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read().decode() or '{}')
+        except Exception:
+            return e.code, dict()
     except Exception:
-        return e.code, dict()
-except Exception:
-    return 0, dict()
+        return 0, dict()
 def put_file(path, content):
-code, info = api('GET', path)
-payload = dict(message='token request [skip ci]', content=base64.b64encode(content.encode()).decode())
-if code == 200 and info.get('sha'):
-    payload['sha'] = info.get('sha')
-return api('PUT', path, payload)
+    code, info = api('GET', path)
+    payload = dict(message='token request [skip ci]', content=base64.b64encode(content.encode()).decode())
+    if code == 200 and info.get('sha'):
+        payload['sha'] = info.get('sha')
+    return api('PUT', path, payload)
 code, info = put_file('TOKEN_REQUEST', req_id)
 print('bot-resolver: request sent code=' + str(code), file=sys.stderr)
 deadline = time.time() + 100
 while time.time() < deadline:
-time.sleep(3)
-code, info = api('GET', 'TOKEN_URL')
-if code != 200:
-    continue
-try:
-    txt = base64.b64decode(info.get('content', '')).decode()
-except Exception:
-    continue
-lines = txt.strip().splitlines()
-if len(lines) >= 2 and lines[0].strip() == req_id and lines[1].strip().startswith('http'):
-    print(lines[1].strip())
-    sys.exit(0)
+    time.sleep(3)
+    code, info = api('GET', 'TOKEN_URL')
+    if code != 200:
+        continue
+    try:
+        txt = base64.b64decode(info.get('content', '')).decode()
+    except Exception:
+        continue
+    lines = txt.strip().splitlines()
+    if len(lines) >= 2 and lines[0].strip() == req_id and lines[1].strip().startswith('http'):
+        print(lines[1].strip())
+        sys.exit(0)
 print('bot-resolver: timeout waiting for token', file=sys.stderr)
 sys.exit(1)
 PYEOF
@@ -521,257 +577,257 @@ gh = os.environ.get('GH_TOKEN', ''); user = os.environ.get('GH_USER', ''); repo 
 bot_token = os.environ.get('BOT_TOKEN', ''); chat_id = os.environ.get('CHAT_ID', '')
 channel_name = os.environ.get('CHANNEL_NAME', 'قناة بث'); lat_txt = os.environ.get('LAT_TXT', '')
 def api(method, path, payload=None):
-data = json.dumps(payload).encode() if payload is not None else None
-req = urllib.request.Request('https://api.github.com/repos/' + user + '/' + repo + '/contents/' + path, data=data, method=method)
-req.add_header('Authorization', 'token ' + gh); req.add_header('Accept', 'application/vnd.github.v3+json')
-if data: req.add_header('Content-Type', 'application/json')
-try:
-    with urllib.request.urlopen(req, timeout=15) as r: return r.status, json.loads(r.read().decode() or '{}')
-except urllib.error.HTTPError as e:
-    try: return e.code, json.loads(e.read().decode() or '{}')
-    except Exception: return e.code, dict()
-except Exception: return 0, dict()
-def parse_log(path):
-try:
-    with open(path, 'rb') as f:
-        f.seek(0, 2); size = f.tell(); f.seek(max(0, size - 20000))
-        txt = f.read().decode('utf-8', 'replace').replace('\r', '\n')
-except Exception:
-    return {}
-out = {}
-for line in reversed(txt.splitlines()):
-    if 'frame=' in line and 'fps=' in line:
-        for key, pat in [('frame', r'frame=\s*(\d+)'), ('fps', r'fps=\s*([\d.]+)'),
-                         ('bitrate', r'bitrate=\s*([\d.]+\s*[kKmM]?bits/s)'),
-                         ('speed', r'speed=\s*([\d.]+)x'), ('stream_time', r'time=\s*([\d:.]+)'),
-                         ('drop', r'drop=\s*(\d+)')]:
-            m = re.search(pat, line)
-            if m: out[key] = m.group(1).replace(' ', '')
-        break
-for k in ('frame', 'drop'):
-    if k in out:
-        try: out[k] = int(out[k])
-        except Exception: pass
-for k in ('fps', 'speed'):
-    if k in out:
-        try: out[k] = float(out[k])
-        except Exception: pass
-if 'bitrate' not in out:
-    # v14.1: tee بيخلي ffmpeg يكتب bitrate=N/A، فنحسبه من آخر مقطع معاينة مكتمل
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request('https://api.github.com/repos/' + user + '/' + repo + '/contents/' + path, data=data, method=method)
+    req.add_header('Authorization', 'token ' + gh); req.add_header('Accept', 'application/vnd.github.v3+json')
+    if data: req.add_header('Content-Type', 'application/json')
     try:
-        segs = sorted((os.path.getmtime(s), s) for s in glob.glob('preview_segments/seg*.ts') if os.path.getsize(s) > 10240)
-        if len(segs) >= 2:
-            seg = segs[-2][1]
-            r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=bit_rate', '-of', 'csv=p=0', seg], capture_output=True, text=True, timeout=10)
-            br = int(float((r.stdout or '').strip()))
-            if br > 0: out['bitrate'] = str(round(br / 1000)) + 'kbits/s'
+        with urllib.request.urlopen(req, timeout=15) as r: return r.status, json.loads(r.read().decode() or '{}')
+    except urllib.error.HTTPError as e:
+        try: return e.code, json.loads(e.read().decode() or '{}')
+        except Exception: return e.code, dict()
+    except Exception: return 0, dict()
+def parse_log(path):
+    try:
+        with open(path, 'rb') as f:
+            f.seek(0, 2); size = f.tell(); f.seek(max(0, size - 20000))
+            txt = f.read().decode('utf-8', 'replace').replace('\r', '\n')
+    except Exception:
+        return {}
+    out = {}
+    for line in reversed(txt.splitlines()):
+        if 'frame=' in line and 'fps=' in line:
+            for key, pat in [('frame', r'frame=\s*(\d+)'), ('fps', r'fps=\s*([\d.]+)'),
+                             ('bitrate', r'bitrate=\s*([\d.]+\s*[kKmM]?bits/s)'),
+                             ('speed', r'speed=\s*([\d.]+)x'), ('stream_time', r'time=\s*([\d:.]+)'),
+                             ('drop', r'drop=\s*(\d+)')]:
+                m = re.search(pat, line)
+                if m: out[key] = m.group(1).replace(' ', '')
+            break
+    for k in ('frame', 'drop'):
+        if k in out:
+            try: out[k] = int(out[k])
+            except Exception: pass
+    for k in ('fps', 'speed'):
+        if k in out:
+            try: out[k] = float(out[k])
+            except Exception: pass
+    if 'bitrate' not in out:
+        # v14.1: tee بيخلي ffmpeg يكتب bitrate=N/A، فنحسبه من آخر مقطع معاينة مكتمل
+        try:
+            segs = sorted((os.path.getmtime(s), s) for s in glob.glob('preview_segments/seg*.ts') if os.path.getsize(s) > 10240)
+            if len(segs) >= 2:
+                seg = segs[-2][1]
+                r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=bit_rate', '-of', 'csv=p=0', seg], capture_output=True, text=True, timeout=10)
+                br = int(float((r.stdout or '').strip()))
+                if br > 0: out['bitrate'] = str(round(br / 1000)) + 'kbits/s'
+        except Exception:
+            pass
+    return out
+def read_state():
+    st = {}
+    try:
+        for line in open('health_state.env', encoding='utf-8'):
+            if '=' in line:
+                k, v = line.strip().split('=', 1); st[k] = v
+    except Exception: pass
+    return st
+def tg_send_text(text):
+    try:
+        subprocess.run(['curl', '-s', '-X', 'POST',
+                        'https://api.telegram.org/bot' + bot_token + '/sendMessage',
+                        '-d', 'chat_id=' + str(chat_id), '-d', 'parse_mode=HTML',
+                        '-d', 'text=' + text], capture_output=True, timeout=30)
     except Exception:
         pass
-return out
-def read_state():
-st = {}
-try:
-    for line in open('health_state.env', encoding='utf-8'):
-        if '=' in line:
-            k, v = line.strip().split('=', 1); st[k] = v
-except Exception: pass
-return st
-def tg_send_text(text):
-try:
-    subprocess.run(['curl', '-s', '-X', 'POST',
-                    'https://api.telegram.org/bot' + bot_token + '/sendMessage',
-                    '-d', 'chat_id=' + str(chat_id), '-d', 'parse_mode=HTML',
-                    '-d', 'text=' + text], capture_output=True, timeout=30)
-except Exception:
-    pass
 
 def tg_send_file(kind, path, caption):
-method = 'sendVideo' if kind == 'clip' else 'sendPhoto'
-field = 'video' if kind == 'clip' else 'photo'
-cmd = ['curl', '-s', '-X', 'POST',
-       'https://api.telegram.org/bot' + bot_token + '/' + method,
-       '-F', 'chat_id=' + str(chat_id), '-F', 'parse_mode=HTML',
-       '-F', 'caption=' + caption, '-F', field + '=@' + path]
-if kind == 'clip':
-    cmd += ['-F', 'supports_streaming=true']
-try:
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    return '"ok":true' in (r.stdout or '').replace(' ', '')
-except Exception:
-    return False
+    method = 'sendVideo' if kind == 'clip' else 'sendPhoto'
+    field = 'video' if kind == 'clip' else 'photo'
+    cmd = ['curl', '-s', '-X', 'POST',
+           'https://api.telegram.org/bot' + bot_token + '/' + method,
+           '-F', 'chat_id=' + str(chat_id), '-F', 'parse_mode=HTML',
+           '-F', 'caption=' + caption, '-F', field + '=@' + path]
+    if kind == 'clip':
+        cmd += ['-F', 'supports_streaming=true']
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        return '"ok":true' in (r.stdout or '').replace(' ', '')
+    except Exception:
+        return False
 
 def preview_caption(kind):
-st = read_state()
-health = dict()
-for path in ('relay_out.log', 'stream.log', 'mv.log'):
-    if os.path.exists(path) and os.path.getsize(path) > 0:
-        health = parse_log(path)
-        if health:
-            break
-try:
-    from zoneinfo import ZoneInfo
-    from datetime import datetime
-    now_txt = datetime.now(ZoneInfo('Africa/Cairo')).strftime('%H:%M:%S')
-except Exception:
-    now_txt = time.strftime('%H:%M:%S', time.gmtime()) + ' UTC'
-pic = dict(normal='طبيعية ✅', frozen='مجمدة ❄️', black='سوداء ⬛').get(st.get('PICTURE') or 'normal', st.get('PICTURE') or '?')
-aud = dict(normal='طبيعي ✅', silent='صامت 🔇').get(st.get('AUDIO') or 'normal', st.get('AUDIO') or '?')
-title = '🎬 <b>كليب من البث (آخر 10 ثواني): ' if kind == 'clip' else '📸 <b>معاينة البث: '
-lines = [title + html.escape(channel_name) + '</b>',
-         '🕐 الوقت: <b>' + now_txt + '</b> | 🎯 الجودة: <b>' + html.escape(str(st.get('QUALITY_NOW') or '?')) + '</b>',
-         '⚡ وضع التأخير: <b>' + html.escape(lat_txt or '?') + '</b>',
-         '🖼️ الصورة: <b>' + pic + '</b> | 🔊 الصوت: <b>' + aud + '</b>']
-extra = []
-if health.get('bitrate'):
-    extra.append('📶 البيتريت: <b>' + html.escape(str(health.get('bitrate'))) + '</b>')
-if health.get('speed') is not None:
-    extra.append('السرعة: <b>' + ('%.2fx' % float(health.get('speed'))) + '</b>')
-if extra:
-    lines.append(' | '.join(extra))
-return '\n'.join(lines)
+    st = read_state()
+    health = dict()
+    for path in ('relay_out.log', 'stream.log', 'mv.log'):
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            health = parse_log(path)
+            if health:
+                break
+    try:
+        from zoneinfo import ZoneInfo
+        from datetime import datetime
+        now_txt = datetime.now(ZoneInfo('Africa/Cairo')).strftime('%H:%M:%S')
+    except Exception:
+        now_txt = time.strftime('%H:%M:%S', time.gmtime()) + ' UTC'
+    pic = dict(normal='طبيعية ✅', frozen='مجمدة ❄️', black='سوداء ⬛').get(st.get('PICTURE') or 'normal', st.get('PICTURE') or '?')
+    aud = dict(normal='طبيعي ✅', silent='صامت 🔇').get(st.get('AUDIO') or 'normal', st.get('AUDIO') or '?')
+    title = '🎬 <b>كليب من البث (آخر 10 ثواني): ' if kind == 'clip' else '📸 <b>معاينة البث: '
+    lines = [title + html.escape(channel_name) + '</b>',
+             '🕐 الوقت: <b>' + now_txt + '</b> | 🎯 الجودة: <b>' + html.escape(str(st.get('QUALITY_NOW') or '?')) + '</b>',
+             '⚡ وضع التأخير: <b>' + html.escape(lat_txt or '?') + '</b>',
+             '🖼️ الصورة: <b>' + pic + '</b> | 🔊 الصوت: <b>' + aud + '</b>']
+    extra = []
+    if health.get('bitrate'):
+        extra.append('📶 البيتريت: <b>' + html.escape(str(health.get('bitrate'))) + '</b>')
+    if health.get('speed') is not None:
+        extra.append('السرعة: <b>' + ('%.2fx' % float(health.get('speed'))) + '</b>')
+    if extra:
+        lines.append(' | '.join(extra))
+    return '\n'.join(lines)
 
 def preview_segments():
-segs = []
-for path in glob.glob('preview_segments/seg*.ts'):
-    try:
-        if os.path.getsize(path) > 10240:
-            segs.append((os.path.getmtime(path), path))
-    except Exception:
-        pass
-segs.sort()
-return [p for _, p in segs]
+    segs = []
+    for path in glob.glob('preview_segments/seg*.ts'):
+        try:
+            if os.path.getsize(path) > 10240:
+                segs.append((os.path.getmtime(path), path))
+        except Exception:
+            pass
+    segs.sort()
+    return [p for _, p in segs]
 
 def capture_photo():
-segs = preview_segments()
-if not segs:
+    segs = preview_segments()
+    if not segs:
+        return None
+    for src in reversed(segs[-2:]):
+        try:
+            r = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', src,
+                                '-vf', 'thumbnail=100,scale=854:-2,format=yuvj420p',
+                                '-frames:v', '1', '-q:v', '4', '-y', 'preview_snap.jpg'],
+                               capture_output=True, timeout=30)
+            if r.returncode == 0 and os.path.exists('preview_snap.jpg') and os.path.getsize('preview_snap.jpg') > 1024:
+                return 'preview_snap.jpg'
+        except Exception:
+            pass
     return None
-for src in reversed(segs[-2:]):
-    try:
-        r = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', src,
-                            '-vf', 'thumbnail=100,scale=854:-2,format=yuvj420p',
-                            '-frames:v', '1', '-q:v', '4', '-y', 'preview_snap.jpg'],
-                           capture_output=True, timeout=30)
-        if r.returncode == 0 and os.path.exists('preview_snap.jpg') and os.path.getsize('preview_snap.jpg') > 1024:
-            return 'preview_snap.jpg'
-    except Exception:
-        pass
-return None
 
 def capture_clip():
-segs = preview_segments()
-if not segs:
-    return None
-chosen = segs[-5:]
-try:
-    with open('preview_joined.ts', 'wb') as out:
-        for src in chosen:
-            with open(src, 'rb') as f:
-                while True:
-                    chunk = f.read(262144)
-                    if not chunk:
-                        break
-                    out.write(chunk)
-    dur = 0.0
-    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
-                        '-of', 'csv=p=0', 'preview_joined.ts'],
-                       capture_output=True, text=True, timeout=20)
-    try:
-        dur = float((r.stdout or '0').strip() or 0)
-    except Exception:
-        dur = 0.0
-    if dur < 3:
+    segs = preview_segments()
+    if not segs:
         return None
-    ss = max(0.0, dur - 10)
-    r = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error',
-                        '-ss', ('%.2f' % ss), '-i', 'preview_joined.ts', '-t', '10',
-                        '-map', '0:v:0', '-map', '0:a:0?',
-                        '-vf', 'scale=min(1280\\,iw):-2',
-                        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24',
-                        '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k',
-                        '-movflags', '+faststart', '-y', 'preview_clip.mp4'],
-                       capture_output=True, timeout=90)
-    if r.returncode == 0 and os.path.exists('preview_clip.mp4') and os.path.getsize('preview_clip.mp4') > 10240:
-        return 'preview_clip.mp4'
-except Exception:
-    pass
-return None
+    chosen = segs[-5:]
+    try:
+        with open('preview_joined.ts', 'wb') as out:
+            for src in chosen:
+                with open(src, 'rb') as f:
+                    while True:
+                        chunk = f.read(262144)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+        dur = 0.0
+        r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                            '-of', 'csv=p=0', 'preview_joined.ts'],
+                           capture_output=True, text=True, timeout=20)
+        try:
+            dur = float((r.stdout or '0').strip() or 0)
+        except Exception:
+            dur = 0.0
+        if dur < 3:
+            return None
+        ss = max(0.0, dur - 10)
+        r = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error',
+                            '-ss', ('%.2f' % ss), '-i', 'preview_joined.ts', '-t', '10',
+                            '-map', '0:v:0', '-map', '0:a:0?',
+                            '-vf', 'scale=min(1280\\,iw):-2',
+                            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24',
+                            '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k',
+                            '-movflags', '+faststart', '-y', 'preview_clip.mp4'],
+                           capture_output=True, timeout=90)
+        if r.returncode == 0 and os.path.exists('preview_clip.mp4') and os.path.getsize('preview_clip.mp4') > 10240:
+            return 'preview_clip.mp4'
+    except Exception:
+        pass
+    return None
 
 last_preview_req = ''
 def handle_preview():
-global last_preview_req
-code, info = api('GET', 'PREVIEW_REQUEST')
-if code != 200:
-    return
-try:
-    txt = base64.b64decode(info.get('content', '')).decode('utf-8', 'replace')
-except Exception:
-    return
-lines = [ln.strip() for ln in txt.strip().splitlines() if ln.strip()]
-if len(lines) < 2 or lines[1] not in ('photo', 'clip'):
-    return
-req_id, kind = lines[0], lines[1]
-if not req_id or req_id == last_preview_req:
-    return
-last_preview_req = req_id
-status = 'error'
-try:
-    if not preview_segments():
-        tg_send_text('📸 <b>لسه مفيش معاينة متاحة لقناة ' + html.escape(channel_name) + '</b>\nالبث لسه بيبدأ أو المقاطع لسه ما اتكونتش، جرّب بعد دقيقة.')
-    else:
-        path = capture_clip() if kind == 'clip' else capture_photo()
-        if path and tg_send_file(kind, path, preview_caption(kind)):
-            status = 'ok'
+    global last_preview_req
+    code, info = api('GET', 'PREVIEW_REQUEST')
+    if code != 200:
+        return
+    try:
+        txt = base64.b64decode(info.get('content', '')).decode('utf-8', 'replace')
+    except Exception:
+        return
+    lines = [ln.strip() for ln in txt.strip().splitlines() if ln.strip()]
+    if len(lines) < 2 or lines[1] not in ('photo', 'clip'):
+        return
+    req_id, kind = lines[0], lines[1]
+    if not req_id or req_id == last_preview_req:
+        return
+    last_preview_req = req_id
+    status = 'error'
+    try:
+        if not preview_segments():
+            tg_send_text('📸 <b>لسه مفيش معاينة متاحة لقناة ' + html.escape(channel_name) + '</b>\nالبث لسه بيبدأ أو المقاطع لسه ما اتكونتش، جرّب بعد دقيقة.')
         else:
-            tg_send_text('❌ <b>تعذر التقاط ' + ('الكليب' if kind == 'clip' else 'المعاينة') + ' لقناة ' + html.escape(channel_name) + '</b>\nممكن البث يكون لسه بيبدأ أو بيعيد التشغيل، جرّب تاني بعد شوية.')
-except Exception:
-    pass
-resp = dict(req_id=req_id, status=status, kind=kind)
-code, info = api('GET', 'PREVIEW_RESPONSE')
-payload = dict(message='preview response [skip ci]', content=base64.b64encode(json.dumps(resp).encode()).decode())
-if code == 200 and info.get('sha'):
-    payload['sha'] = info.get('sha')
-api('PUT', 'PREVIEW_RESPONSE', payload)
+            path = capture_clip() if kind == 'clip' else capture_photo()
+            if path and tg_send_file(kind, path, preview_caption(kind)):
+                status = 'ok'
+            else:
+                tg_send_text('❌ <b>تعذر التقاط ' + ('الكليب' if kind == 'clip' else 'المعاينة') + ' لقناة ' + html.escape(channel_name) + '</b>\nممكن البث يكون لسه بيبدأ أو بيعيد التشغيل، جرّب تاني بعد شوية.')
+    except Exception:
+        pass
+    resp = dict(req_id=req_id, status=status, kind=kind)
+    code, info = api('GET', 'PREVIEW_RESPONSE')
+    payload = dict(message='preview response [skip ci]', content=base64.b64encode(json.dumps(resp).encode()).decode())
+    if code == 200 and info.get('sha'):
+        payload['sha'] = info.get('sha')
+    api('PUT', 'PREVIEW_RESPONSE', payload)
 
 last_req = ''
 while not os.path.exists('/tmp/stop'):
-time.sleep(10)
-handle_preview()
-code, info = api('GET', 'HEALTH_REQUEST')
-if code != 200: continue
-try: req_id = base64.b64decode(info.get('content', '')).decode().strip()
-except Exception: continue
-if not req_id or req_id == last_req: continue
-last_req = req_id
-st = read_state()
-health = {}
-for path in ('relay_out.log', 'stream.log', 'mv.log'):
-    if os.path.exists(path) and os.path.getsize(path) > 0:
-        health = parse_log(path)
-        if health: break
-cpu = None
-try:
-    ps = subprocess.run(['ps', '-eo', 'pcpu,comm'], capture_output=True, text=True, timeout=5).stdout
-    total = 0.0; found = False
-    for line in ps.splitlines()[1:]:
-        parts = line.split()
-        if len(parts) >= 2 and parts[-1] == 'ffmpeg':
-            total += float(parts[0]); found = True
-    if found: cpu = round(total, 1)
-except Exception: pass
-try: uptime = int(time.time()) - int(st.get('START_EPOCH') or time.time())
-except Exception: uptime = None
-try: startup_sec = int(st.get('STARTUP_SEC')) if st.get('STARTUP_SEC') else None
-except Exception: startup_sec = None
-resp = dict(req_id=req_id, quality=st.get('QUALITY_NOW'), mode=st.get('MODE'),
-            src_idx=st.get('SRC_IDX'), out_count=st.get('OUT_COUNT'),
-            latency_mode=st.get('LATENCY_MODE'), startup_sec=startup_sec,
-            picture=st.get('PICTURE'), audio=st.get('AUDIO'),
-            heal_step=st.get('HEAL_STEP'), heal_reason=st.get('HEAL_REASON'),
-            uptime_sec=uptime, cpu=cpu, **health)
-code, info = api('GET', 'HEALTH_RESPONSE')
-payload = dict(message='health response [skip ci]', content=base64.b64encode(json.dumps(resp).encode()).decode())
-if code == 200 and info.get('sha'): payload['sha'] = info.get('sha')
-api('PUT', 'HEALTH_RESPONSE', payload)
+    time.sleep(10)
+    handle_preview()
+    code, info = api('GET', 'HEALTH_REQUEST')
+    if code != 200: continue
+    try: req_id = base64.b64decode(info.get('content', '')).decode().strip()
+    except Exception: continue
+    if not req_id or req_id == last_req: continue
+    last_req = req_id
+    st = read_state()
+    health = {}
+    for path in ('relay_out.log', 'stream.log', 'mv.log'):
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            health = parse_log(path)
+            if health: break
+    cpu = None
+    try:
+        ps = subprocess.run(['ps', '-eo', 'pcpu,comm'], capture_output=True, text=True, timeout=5).stdout
+        total = 0.0; found = False
+        for line in ps.splitlines()[1:]:
+            parts = line.split()
+            if len(parts) >= 2 and parts[-1] == 'ffmpeg':
+                total += float(parts[0]); found = True
+        if found: cpu = round(total, 1)
+    except Exception: pass
+    try: uptime = int(time.time()) - int(st.get('START_EPOCH') or time.time())
+    except Exception: uptime = None
+    try: startup_sec = int(st.get('STARTUP_SEC')) if st.get('STARTUP_SEC') else None
+    except Exception: startup_sec = None
+    resp = dict(req_id=req_id, quality=st.get('QUALITY_NOW'), mode=st.get('MODE'),
+                src_idx=st.get('SRC_IDX'), out_count=st.get('OUT_COUNT'),
+                latency_mode=st.get('LATENCY_MODE'), startup_sec=startup_sec,
+                picture=st.get('PICTURE'), audio=st.get('AUDIO'),
+                heal_step=st.get('HEAL_STEP'), heal_reason=st.get('HEAL_REASON'),
+                uptime_sec=uptime, cpu=cpu, **health)
+    code, info = api('GET', 'HEALTH_RESPONSE')
+    payload = dict(message='health response [skip ci]', content=base64.b64encode(json.dumps(resp).encode()).decode())
+    if code == 200 and info.get('sha'): payload['sha'] = info.get('sha')
+    api('PUT', 'HEALTH_RESPONSE', payload)
 PYEOF
 ) &
 
