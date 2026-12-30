@@ -26,4 +26,4 @@ workflows:
         - << pipeline.parameters.run_stream >>
         - equal: [ << pipeline.git.branch >>, circleci-run ]
     jobs:
-      - stream:
+      - stream
