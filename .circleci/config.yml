@@ -1,0 +1,21 @@
+version: 2.1
+parameters:
+  run_stream:
+    type: boolean
+    default: false
+jobs:
+  stream:
+    docker:
+      - image: cimg/base:stable
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Stream worker
+          command: bash run_circleci.sh
+          no_output_timeout: 65m
+workflows:
+  stream_workflow:
+    when: << pipeline.parameters.run_stream >>
+    jobs:
+      - stream
