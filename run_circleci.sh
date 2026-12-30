@@ -43,7 +43,7 @@ fi
 MODE="logo"
 QUALITY="1080p"
 LATENCY_MODE="balanced"
-# v16.9-circleci-branch: لوجوهات القنوات الـ12 واللوجو المحفوظ (🖼️)
+# v16.10-circleci-yaml: لوجوهات القنوات الـ12 واللوجو المحفوظ (🖼️)
 # بخط اللوجو الأصلي حرفياً من ملف v15.1 الشغال (تحميل وقصّ
 # ومقاس ومكان)، والرابط المخصص الجديد بس بضبط تغطية beIN.
 if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
@@ -53,7 +53,7 @@ if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
   LOGO_SCALE_1080="scale=w='if(gt(iw/ih,3),225,round(iw*34/ih))':h='if(gt(iw/ih,3),34,34)'"
   LOGO_SCALE_720="scale=w='if(gt(iw/ih,3),150,round(iw*23/ih))':h='if(gt(iw/ih,3),23,23)'"
 else
-  # v16.9-circleci-branch: لوجوهات القنوات واللوجو المحفوظ حرفياً زي ملف
+  # v16.10-circleci-yaml: لوجوهات القنوات واللوجو المحفوظ حرفياً زي ملف
   # المستخدم الشغال (v15.1): ارتفاع ثابت ومكان أصلي، من غير صندوق.
   LOGO_POS_2160="overlay=W-w-100:48"; LOGO_POS_1080="overlay=W-w-50:24"; LOGO_POS_720="overlay=W-w-35:20"
   LOGO_SCALE_2160="scale=-1:170"
@@ -117,7 +117,7 @@ if [ "$IS_PREEMP" = "1" ]; then
   sleep 15
 else
   if [ -n "$MAC_ADDRESS" ]; then MAC_STATUS="موجود ✅"; else MAC_STATUS="غير موجود ❌"; fi
-  send_tg "⚙️ المكينة (<code>${REPO_NAME}</code>) تبدأ الآن لقناة: <b>${CHANNEL_NAME}</b> 📡%0Aالجودة: <b>${QUALITY}</b>%0A🔑 الماك: <b>${MAC_STATUS}</b> | الإصدار: <b>v16.9-circleci-branch</b>%0A⚡ وضع التأخير: <b>${LAT_TXT}</b>"
+  send_tg "⚙️ المكينة (<code>${REPO_NAME}</code>) تبدأ الآن لقناة: <b>${CHANNEL_NAME}</b> 📡%0Aالجودة: <b>${QUALITY}</b>%0A🔑 الماك: <b>${MAC_STATUS}</b> | الإصدار: <b>v16.10-circleci-yaml</b>%0A⚡ وضع التأخير: <b>${LAT_TXT}</b>"
 fi
 
 if [ "$MODE" = "logo" ]; then
@@ -132,7 +132,7 @@ if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
   if [ ! -s raw_logo.png ] || ! file raw_logo.png 2>/dev/null | grep -qE 'image|bitmap'; then
     send_tg "⚠️ <b>تنبيه اللوجو:</b> تعذر تحميل صورة اللوجو على المكينة (HTTP ${LOGO_HTTP})، فالبث هيكمل من غير لوجو. غالباً موقع رفع الصورة حاظر سيرفرات GitHub أو الرابط انتهى. احفظ اللوجو تاني برابط مباشر من موقع تاني وجرّب."
   fi
-  # v16.9-circleci-branch: استعادة مسافات كود قص اللوجو اللي اتكسرت في إعادة هيكلة v16 (كان بيقع بـ IndentationError فيفضل اللوجو بهوامشه الشفافة ويتصغر لحد ما يختفي)
+  # v16.10-circleci-yaml: استعادة مسافات كود قص اللوجو اللي اتكسرت في إعادة هيكلة v16 (كان بيقع بـ IndentationError فيفضل اللوجو بهوامشه الشفافة ويتصغر لحد ما يختفي)
   # قصّ الهوامش الشفافة حوالين اللوجو قبل التركيب.
   # v15.4: الحجم بارتفاع 40 عند 1080p ومكان 64 من فوق، زي مظهر اللوجو المحفوظ،
   # عشان اللوجو العريض من رابط مخصص يطلع بنفس مقاس اللوجو المحفوظ بالظبط.
@@ -183,7 +183,7 @@ except Exception as e:
 echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==" | base64 -d > logo.png
   fi
 else
-  # v16.9-circleci-branch: تحميل وقصّ اللوجو المحفوظ/القنوات حرفياً من v15.1
+  # v16.10-circleci-yaml: تحميل وقصّ اللوجو المحفوظ/القنوات حرفياً من v15.1
   curl -sL -k -o raw_logo.png "$LOGO_URL" >/dev/null 2>&1
   python3 -c "
 import zlib, struct, subprocess
