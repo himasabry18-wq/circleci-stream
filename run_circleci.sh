@@ -42,8 +42,8 @@ if [ -n "$SECRETS_KEY" ] && [ -n "$GH_TOKEN" ]; then
 fi
 MODE="logo"
 QUALITY="1080p"
-LATENCY_MODE="balanced"
-# v16.10-circleci-yaml: لوجوهات القنوات الـ12 واللوجو المحفوظ (🖼️)
+LATENCY_MODE="low"
+# v16.12-circleci-stop: لوجوهات القنوات الـ12 واللوجو المحفوظ (🖼️)
 # بخط اللوجو الأصلي حرفياً من ملف v15.1 الشغال (تحميل وقصّ
 # ومقاس ومكان)، والرابط المخصص الجديد بس بضبط تغطية beIN.
 if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
@@ -53,7 +53,7 @@ if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
   LOGO_SCALE_1080="scale=w='if(gt(iw/ih,3),225,round(iw*34/ih))':h='if(gt(iw/ih,3),34,34)'"
   LOGO_SCALE_720="scale=w='if(gt(iw/ih,3),150,round(iw*23/ih))':h='if(gt(iw/ih,3),23,23)'"
 else
-  # v16.10-circleci-yaml: لوجوهات القنوات واللوجو المحفوظ حرفياً زي ملف
+  # v16.12-circleci-stop: لوجوهات القنوات واللوجو المحفوظ حرفياً زي ملف
   # المستخدم الشغال (v15.1): ارتفاع ثابت ومكان أصلي، من غير صندوق.
   LOGO_POS_2160="overlay=W-w-100:48"; LOGO_POS_1080="overlay=W-w-50:24"; LOGO_POS_720="overlay=W-w-35:20"
   LOGO_SCALE_2160="scale=-1:170"
@@ -84,6 +84,7 @@ if [ -n "$PROXY_URL" ]; then
 fi
 
 send_tg() {
+  if [ -f /tmp/stop ]; then return 0; fi
   curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" -d chat_id=${CHAT_ID} -d parse_mode="HTML" -d text="$1" >/dev/null 2>&1;
 }
 
@@ -112,12 +113,29 @@ if ! command -v ffmpeg &> /dev/null; then
   sudo apt-get update -qq && sudo apt-get install -yqq ffmpeg >/dev/null 2>&1
 fi
 
+# v16.11: توافق نسخ ffmpeg (CircleCI أقدم من GitHub): اكتشاف الخيارات
+# المدعومة فعلياً بدل افتراضها، عشان خيار جديد ما يوقعش البث كله.
+FF_HTTP_HELP=$(ffmpeg -hide_banner -h protocol=http 2>/dev/null || true)
+RECONNECT_EXTRA=()
+for _ro in reconnect_at_eof reconnect_streamed reconnect_on_network_error; do
+  if printf '%s' "$FF_HTTP_HELP" | grep -qw "$_ro"; then RECONNECT_EXTRA+=("-$_ro" 1); fi
+done
+if printf '%s' "$FF_HTTP_HELP" | grep -qw reconnect_on_http_error; then
+  RECONNECT_EXTRA+=(-reconnect_on_http_error 4xx,5xx)
+fi
+if ffmpeg -hide_banner -h full 2>/dev/null | grep -qw fps_mode; then
+  FPS_MODE_OPTS=(-fps_mode cfr)
+else
+  FPS_MODE_OPTS=(-vsync cfr)
+fi
+echo "ffmpeg: $(ffmpeg -version 2>/dev/null | head -n 1) | reconnect_extra: ${RECONNECT_EXTRA[*]:-none} | fps: ${FPS_MODE_OPTS[*]}" >&2
+
 if [ "$IS_PREEMP" = "1" ]; then
   send_tg "⚡ <b>استعداد النقل:</b> المكينة البديلة (${REPO_NAME}) جاهزة لقناة <b>${CHANNEL_NAME}</b> وتنتظر إغلاق القديمة للتدخل فوراً..."
   sleep 15
 else
   if [ -n "$MAC_ADDRESS" ]; then MAC_STATUS="موجود ✅"; else MAC_STATUS="غير موجود ❌"; fi
-  send_tg "⚙️ المكينة (<code>${REPO_NAME}</code>) تبدأ الآن لقناة: <b>${CHANNEL_NAME}</b> 📡%0Aالجودة: <b>${QUALITY}</b>%0A🔑 الماك: <b>${MAC_STATUS}</b> | الإصدار: <b>v16.10-circleci-yaml</b>%0A⚡ وضع التأخير: <b>${LAT_TXT}</b>"
+  send_tg "⚙️ المكينة (<code>${REPO_NAME}</code>) تبدأ الآن لقناة: <b>${CHANNEL_NAME}</b> 📡%0Aالجودة: <b>${QUALITY}</b>%0A🔑 الماك: <b>${MAC_STATUS}</b> | الإصدار: <b>v16.12-circleci-stop</b>%0A⚡ وضع التأخير: <b>${LAT_TXT}</b>"
 fi
 
 if [ "$MODE" = "logo" ]; then
@@ -132,7 +150,7 @@ if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
   if [ ! -s raw_logo.png ] || ! file raw_logo.png 2>/dev/null | grep -qE 'image|bitmap'; then
     send_tg "⚠️ <b>تنبيه اللوجو:</b> تعذر تحميل صورة اللوجو على المكينة (HTTP ${LOGO_HTTP})، فالبث هيكمل من غير لوجو. غالباً موقع رفع الصورة حاظر سيرفرات GitHub أو الرابط انتهى. احفظ اللوجو تاني برابط مباشر من موقع تاني وجرّب."
   fi
-  # v16.10-circleci-yaml: استعادة مسافات كود قص اللوجو اللي اتكسرت في إعادة هيكلة v16 (كان بيقع بـ IndentationError فيفضل اللوجو بهوامشه الشفافة ويتصغر لحد ما يختفي)
+  # v16.12-circleci-stop: استعادة مسافات كود قص اللوجو اللي اتكسرت في إعادة هيكلة v16 (كان بيقع بـ IndentationError فيفضل اللوجو بهوامشه الشفافة ويتصغر لحد ما يختفي)
   # قصّ الهوامش الشفافة حوالين اللوجو قبل التركيب.
   # v15.4: الحجم بارتفاع 40 عند 1080p ومكان 64 من فوق، زي مظهر اللوجو المحفوظ،
   # عشان اللوجو العريض من رابط مخصص يطلع بنفس مقاس اللوجو المحفوظ بالظبط.
@@ -183,7 +201,7 @@ except Exception as e:
 echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==" | base64 -d > logo.png
   fi
 else
-  # v16.10-circleci-yaml: تحميل وقصّ اللوجو المحفوظ/القنوات حرفياً من v15.1
+  # v16.12-circleci-stop: تحميل وقصّ اللوجو المحفوظ/القنوات حرفياً من v15.1
   curl -sL -k -o raw_logo.png "$LOGO_URL" >/dev/null 2>&1
   python3 -c "
 import zlib, struct, subprocess
@@ -268,6 +286,7 @@ HEAL_LAST_REASON=""
 HEAL_HEALTHY_SINCE=0
 
 heal_advance() {
+  if [ -f /tmp/stop ]; then return 0; fi
   # $1=السبب $2=الإجراء — يقدّم سلم الإصلاح ويبعت خط زمني مختصر (مخنوق 60ث)
   HEAL_STEP=$((HEAL_STEP + 1))
   if [ "$HEAL_STEP" -gt 4 ]; then HEAL_STEP=4; fi
@@ -938,7 +957,7 @@ for u in "${MV_SRC[@]}"; do
       if [ -n "$UA" ]; then LIVE_OPTS+=(-user_agent "$UA"); fi
       if [ -n "$EXTRA_HDRS" ]; then LIVE_OPTS+=(-headers "$EXTRA_HDRS"); fi
       LIVE_OPTS+=(-rw_timeout 15000000 -reconnect 1 -reconnect_delay_max 5 -fflags +genpts+discardcorrupt+igndts -err_detect ignore_err)
-      if [[ "$IN_ONE" != *".m3u8"* ]]; then LIVE_OPTS+=(-reconnect_at_eof 1 -reconnect_streamed 1 -reconnect_on_network_error 1 -reconnect_on_http_error 4xx,5xx); fi
+      if [[ "$IN_ONE" != *".m3u8"* ]]; then LIVE_OPTS+=("${RECONNECT_EXTRA[@]}"); fi
       INS+=("${LIVE_OPTS[@]}" -i "$IN_ONE") ;;
   esac
   PROBE_U="$IN_ONE"
@@ -1042,7 +1061,7 @@ R_VOPTS=(-c:v libx264 -preset veryfast -tune zerolatency -profile:v high -level 
   elif [ "$QUALITY" = "1080p" ]; then
 R_SCALE="scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25"
 R_LOGO_SCALE="$LOGO_SCALE_1080"; R_OVERLAY="$LOGO_POS_1080"
-R_VOPTS=(-c:v libx264 -preset veryfast -profile:v high -level 4.1 -b:v 3500k -minrate 3500k -maxrate 3500k -bufsize 7000k -x264-params nal-hrd=cbr:force-cfr=1 -pix_fmt yuv420p -r 25 -g 50 -keyint_min 50 -sc_threshold 0 -fps_mode cfr)
+R_VOPTS=(-c:v libx264 -preset veryfast -profile:v high -level 4.1 -b:v 3500k -minrate 3500k -maxrate 3500k -bufsize 7000k -x264-params nal-hrd=cbr:force-cfr=1 -pix_fmt yuv420p -r 25 -g 50 -keyint_min 50 -sc_threshold 0 "${FPS_MODE_OPTS[@]}")
   elif [ "$QUALITY" = "copy" ] && [ "$MODE" = "no_logo" ]; then
 R_SCALE=""
 R_LOGO_SCALE="$LOGO_SCALE_720"; R_OVERLAY="$LOGO_POS_720"
@@ -1050,7 +1069,7 @@ R_VOPTS=(-c:v copy)
   else
 R_SCALE="scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25"
 R_LOGO_SCALE="$LOGO_SCALE_720"; R_OVERLAY="$LOGO_POS_720"
-R_VOPTS=(-c:v libx264 -preset veryfast -profile:v high -level 3.1 -b:v 2500k -minrate 2500k -maxrate 2500k -bufsize 5000k -x264-params nal-hrd=cbr:force-cfr=1 -pix_fmt yuv420p -r 25 -g 50 -keyint_min 50 -sc_threshold 0 -fps_mode cfr)
+R_VOPTS=(-c:v libx264 -preset veryfast -profile:v high -level 3.1 -b:v 2500k -minrate 2500k -maxrate 2500k -bufsize 5000k -x264-params nal-hrd=cbr:force-cfr=1 -pix_fmt yuv420p -r 25 -g 50 -keyint_min 50 -sc_threshold 0 "${FPS_MODE_OPTS[@]}")
   fi
 
   if [ "$LATENCY_MODE" = "low" ] && { [ "$QUALITY" = "1080p" ] || [ "$QUALITY" = "720p" ]; }; then
@@ -1080,7 +1099,7 @@ else
   if [ -n "$EXTRA_HDRS" ]; then FEED_OPTS+=(-headers "$EXTRA_HDRS"); fi
   FEED_OPTS+=(-rw_timeout 15000000 -reconnect 1 -reconnect_delay_max 5 -fflags +genpts+discardcorrupt+igndts -err_detect ignore_err)
   if [[ "$IN_URL" != *".m3u8"* ]]; then
-    FEED_OPTS+=(-reconnect_at_eof 1 -reconnect_streamed 1 -reconnect_on_network_error 1 -reconnect_on_http_error 4xx,5xx)
+    FEED_OPTS+=("${RECONNECT_EXTRA[@]}")
   fi
 fi
 ffmpeg -y -nostdin "${FEED_OPTS[@]}" -i "$IN_URL" -map 0:v:0 -map "0:a:0?" -c copy -f mpegts -mpegts_flags +resend_headers -muxdelay 0 -muxpreload 0 -flush_packets 1 "$FIFO" > feeder.log 2>&1 &
@@ -1233,8 +1252,7 @@ HDR_OPTS+=(-headers "$EXTRA_HDRS")
 -probesize "$PROBE_SZ" -analyzeduration "$ANALYZE_US"
 "${HDR_OPTS[@]}"
 -rw_timeout 15000000
--reconnect 1 -reconnect_at_eof 1 -reconnect_streamed 1
--reconnect_on_network_error 1 -reconnect_on_http_error 4xx,5xx
+-reconnect 1 "${RECONNECT_EXTRA[@]}"
 -reconnect_delay_max 5
 -fflags +genpts+discardcorrupt+igndts -err_detect ignore_err
   )
@@ -1266,7 +1284,7 @@ esac
 SCALE_OPTS="scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25"
 LOGO_SCALE="$LOGO_SCALE_720"
 OVERLAY_POS="$LOGO_POS_720"
-V_OPTS=(-c:v libx264 -preset veryfast -profile:v high -level 3.1 -b:v 2500k -minrate 2500k -maxrate 2500k -bufsize 5000k -x264-params nal-hrd=cbr:force-cfr=1 -pix_fmt yuv420p -r 25 -g 50 -keyint_min 50 -sc_threshold 0 -fps_mode cfr)
+V_OPTS=(-c:v libx264 -preset veryfast -profile:v high -level 3.1 -b:v 2500k -minrate 2500k -maxrate 2500k -bufsize 5000k -x264-params nal-hrd=cbr:force-cfr=1 -pix_fmt yuv420p -r 25 -g 50 -keyint_min 50 -sc_threshold 0 "${FPS_MODE_OPTS[@]}")
   elif [ "$QUALITY_NOW" = "copy" ] && [ "$MODE" = "no_logo" ]; then
 SCALE_OPTS=""
 LOGO_SCALE=""
@@ -1291,7 +1309,7 @@ V_OPTS=(-c:v libx264 -preset ultrafast -tune zerolatency -profile:v high -level 
 SCALE_OPTS="scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=25"
 LOGO_SCALE="$LOGO_SCALE_1080"
 OVERLAY_POS="$LOGO_POS_1080"
-V_OPTS=(-c:v libx264 -preset veryfast -profile:v high -level 4.1 -b:v 3500k -minrate 3500k -maxrate 3500k -bufsize 7000k -x264-params nal-hrd=cbr:force-cfr=1 -pix_fmt yuv420p -r 25 -g 50 -keyint_min 50 -sc_threshold 0 -fps_mode cfr)
+V_OPTS=(-c:v libx264 -preset veryfast -profile:v high -level 4.1 -b:v 3500k -minrate 3500k -maxrate 3500k -bufsize 7000k -x264-params nal-hrd=cbr:force-cfr=1 -pix_fmt yuv420p -r 25 -g 50 -keyint_min 50 -sc_threshold 0 "${FPS_MODE_OPTS[@]}")
   fi
 
   if [ "$LATENCY_MODE" = "low" ] && { [ "$QUALITY_NOW" = "1080p" ] || [ "$QUALITY_NOW" = "720p" ]; }; then
