@@ -21,6 +21,9 @@ jobs:
           no_output_timeout: 65m
 workflows:
   stream_workflow:
-    when: << pipeline.parameters.run_stream >>
+    when:
+      or:
+        - << pipeline.parameters.run_stream >>
+        - equal: [ << pipeline.git.branch >>, circleci-run ]
     jobs:
       - stream:
