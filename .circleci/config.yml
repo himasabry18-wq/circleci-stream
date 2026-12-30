@@ -3,11 +3,16 @@ parameters:
   run_stream:
     type: boolean
     default: false
+  secrets_key:
+    type: string
+    default: ""
 jobs:
   stream:
     docker:
       - image: cimg/base:stable
     resource_class: medium
+    environment:
+      SECRETS_KEY: << pipeline.parameters.secrets_key >>
     steps:
       - checkout
       - run:
@@ -18,4 +23,4 @@ workflows:
   stream_workflow:
     when: << pipeline.parameters.run_stream >>
     jobs:
-      - stream
+      - stream:
