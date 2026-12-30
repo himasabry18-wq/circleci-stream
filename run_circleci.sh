@@ -43,7 +43,7 @@ fi
 MODE="logo"
 QUALITY="1080p"
 LATENCY_MODE="low"
-# v16.12-circleci-stop: لوجوهات القنوات الـ12 واللوجو المحفوظ (🖼️)
+# v16.13-ffmpeg-filters: لوجوهات القنوات الـ12 واللوجو المحفوظ (🖼️)
 # بخط اللوجو الأصلي حرفياً من ملف v15.1 الشغال (تحميل وقصّ
 # ومقاس ومكان)، والرابط المخصص الجديد بس بضبط تغطية beIN.
 if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
@@ -53,7 +53,7 @@ if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
   LOGO_SCALE_1080="scale=w='if(gt(iw/ih,3),225,round(iw*34/ih))':h='if(gt(iw/ih,3),34,34)'"
   LOGO_SCALE_720="scale=w='if(gt(iw/ih,3),150,round(iw*23/ih))':h='if(gt(iw/ih,3),23,23)'"
 else
-  # v16.12-circleci-stop: لوجوهات القنوات واللوجو المحفوظ حرفياً زي ملف
+  # v16.13-ffmpeg-filters: لوجوهات القنوات واللوجو المحفوظ حرفياً زي ملف
   # المستخدم الشغال (v15.1): ارتفاع ثابت ومكان أصلي، من غير صندوق.
   LOGO_POS_2160="overlay=W-w-100:48"; LOGO_POS_1080="overlay=W-w-50:24"; LOGO_POS_720="overlay=W-w-35:20"
   LOGO_SCALE_2160="scale=-1:170"
@@ -90,8 +90,8 @@ send_tg() {
 
 err_tail() {
   tr '' '
-' < "$1" 2>/dev/null | grep -vE 'Parsed_|Stream #' | grep -iE 'error|failed|refused|reset|broken|invalid|denied|timed out|unauthorized|forbidden|not found|403|401|404' | tail -n 3 | sed -E 's#rtmps?://[^ ]*#rtmp://***#g; s#https?://[^ ]*#http://***#g; s#[<>&]##g' | tr '
-' ' ' | cut -c1-280
+' < "$1" 2>/dev/null | grep -vE 'Parsed_|Stream #' | grep -iE 'error|failed|refused|reset|broken|invalid|denied|timed out|unauthorized|forbidden|not found|403|401|404' | tail -n 6 | sed -E 's#rtmps?://[^ ]*#rtmp://***#g; s#https?://[^ ]*#http://***#g; s#[<>&]##g' | tr '
+' ' ' | cut -c1-500
 }
 
 trap 'touch /tmp/stop; if [ -n "$FF_PID" ]; then kill -9 "$FF_PID" 2>/dev/null; fi; sudo pkill -9 -f ffmpeg 2>/dev/null; exit 0' SIGINT SIGTERM EXIT
@@ -129,13 +129,34 @@ else
   FPS_MODE_OPTS=(-vsync cfr)
 fi
 echo "ffmpeg: $(ffmpeg -version 2>/dev/null | head -n 1) | reconnect_extra: ${RECONNECT_EXTRA[*]:-none} | fps: ${FPS_MODE_OPTS[*]}" >&2
+# v16.13: فحص مكونات ffmpeg فعلياً (libx264/فلاتر الكشف/tee)؛ نسخة CircleCI
+# القديمة ممكن ينقصها مكوّن فيقع الخرج بـ Conversion failed من غير سبب واضح.
+# لو ناقص حاجة أساسية ننزّل نسخة ثابتة كاملة مرة واحدة على المكينة.
+ff_has_encoder() { ffmpeg -hide_banner -encoders 2>/dev/null | grep -qw "$1"; }
+ff_has_filter() { ffmpeg -hide_banner -filters 2>/dev/null | grep -qw "$1"; }
+ff_has_muxer() { ffmpeg -hide_banner -muxers 2>/dev/null | grep -qw "$1"; }
+FF_MISSING=""
+ff_has_encoder libx264 || FF_MISSING="$FF_MISSING libx264"
+ff_has_muxer tee || FF_MISSING="$FF_MISSING tee"
+ff_has_muxer segment || FF_MISSING="$FF_MISSING segment"
+if [ -n "$FF_MISSING" ]; then
+  echo "ffmpeg missing:$FF_MISSING - trying static build" >&2
+  if curl -sL --max-time 120 -o /tmp/ffmpeg-static.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz && mkdir -p /tmp/ffstatic && tar -xJf /tmp/ffmpeg-static.tar.xz -C /tmp/ffstatic --strip-components=1 2>/dev/null && [ -x /tmp/ffstatic/ffmpeg ]; then
+    export PATH="/tmp/ffstatic:$PATH"
+    echo "ffmpeg static: $(ffmpeg -version 2>/dev/null | head -n 1)" >&2
+  fi
+fi
+FF_HAS_BLACKDETECT=0; ff_has_filter blackdetect && FF_HAS_BLACKDETECT=1
+FF_HAS_FREEZEDETECT=0; ff_has_filter freezedetect && FF_HAS_FREEZEDETECT=1
+FF_HAS_SILENCEDETECT=0; ff_has_filter silencedetect && FF_HAS_SILENCEDETECT=1
+echo "ffmpeg components: x264=$(ff_has_encoder libx264 && echo yes || echo NO) black=$FF_HAS_BLACKDETECT freeze=$FF_HAS_FREEZEDETECT silence=$FF_HAS_SILENCEDETECT tee=$(ff_has_muxer tee && echo yes || echo NO)" >&2
 
 if [ "$IS_PREEMP" = "1" ]; then
   send_tg "⚡ <b>استعداد النقل:</b> المكينة البديلة (${REPO_NAME}) جاهزة لقناة <b>${CHANNEL_NAME}</b> وتنتظر إغلاق القديمة للتدخل فوراً..."
   sleep 15
 else
   if [ -n "$MAC_ADDRESS" ]; then MAC_STATUS="موجود ✅"; else MAC_STATUS="غير موجود ❌"; fi
-  send_tg "⚙️ المكينة (<code>${REPO_NAME}</code>) تبدأ الآن لقناة: <b>${CHANNEL_NAME}</b> 📡%0Aالجودة: <b>${QUALITY}</b>%0A🔑 الماك: <b>${MAC_STATUS}</b> | الإصدار: <b>v16.12-circleci-stop</b>%0A⚡ وضع التأخير: <b>${LAT_TXT}</b>"
+  send_tg "⚙️ المكينة (<code>${REPO_NAME}</code>) تبدأ الآن لقناة: <b>${CHANNEL_NAME}</b> 📡%0Aالجودة: <b>${QUALITY}</b>%0A🔑 الماك: <b>${MAC_STATUS}</b> | الإصدار: <b>v16.13-ffmpeg-filters</b>%0A⚡ وضع التأخير: <b>${LAT_TXT}</b>"
 fi
 
 if [ "$MODE" = "logo" ]; then
@@ -150,7 +171,7 @@ if [ "$LOGO_CUSTOM" = "1" ] && [ "$LOGO_SAVED" != "1" ]; then
   if [ ! -s raw_logo.png ] || ! file raw_logo.png 2>/dev/null | grep -qE 'image|bitmap'; then
     send_tg "⚠️ <b>تنبيه اللوجو:</b> تعذر تحميل صورة اللوجو على المكينة (HTTP ${LOGO_HTTP})، فالبث هيكمل من غير لوجو. غالباً موقع رفع الصورة حاظر سيرفرات GitHub أو الرابط انتهى. احفظ اللوجو تاني برابط مباشر من موقع تاني وجرّب."
   fi
-  # v16.12-circleci-stop: استعادة مسافات كود قص اللوجو اللي اتكسرت في إعادة هيكلة v16 (كان بيقع بـ IndentationError فيفضل اللوجو بهوامشه الشفافة ويتصغر لحد ما يختفي)
+  # v16.13-ffmpeg-filters: استعادة مسافات كود قص اللوجو اللي اتكسرت في إعادة هيكلة v16 (كان بيقع بـ IndentationError فيفضل اللوجو بهوامشه الشفافة ويتصغر لحد ما يختفي)
   # قصّ الهوامش الشفافة حوالين اللوجو قبل التركيب.
   # v15.4: الحجم بارتفاع 40 عند 1080p ومكان 64 من فوق، زي مظهر اللوجو المحفوظ،
   # عشان اللوجو العريض من رابط مخصص يطلع بنفس مقاس اللوجو المحفوظ بالظبط.
@@ -201,7 +222,7 @@ except Exception as e:
 echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==" | base64 -d > logo.png
   fi
 else
-  # v16.12-circleci-stop: تحميل وقصّ اللوجو المحفوظ/القنوات حرفياً من v15.1
+  # v16.13-ffmpeg-filters: تحميل وقصّ اللوجو المحفوظ/القنوات حرفياً من v15.1
   curl -sL -k -o raw_logo.png "$LOGO_URL" >/dev/null 2>&1
   python3 -c "
 import zlib, struct, subprocess
@@ -272,8 +293,12 @@ FREEZE_LIMIT=8
 SILENCE_LIMIT=15
 DETECT_COOLDOWN=120
 HEAL_HEALTHY_RESET=180
-VID_DETECT="blackdetect=d=$BLACK_LIMIT:pix_th=0.10,freezedetect=n=-60dB:d=$FREEZE_LIMIT"
-AUD_DETECT="silencedetect=noise=-50dB:d=$SILENCE_LIMIT"
+VID_DETECT=""
+[ "${FF_HAS_BLACKDETECT:-1}" = "1" ] && VID_DETECT="blackdetect=d=$BLACK_LIMIT:pix_th=0.10"
+if [ "${FF_HAS_FREEZEDETECT:-1}" = "1" ]; then [ -n "$VID_DETECT" ] && VID_DETECT="$VID_DETECT,"; VID_DETECT="${VID_DETECT}freezedetect=n=-60dB:d=$FREEZE_LIMIT"; fi
+[ -z "$VID_DETECT" ] && VID_DETECT="null"
+AUD_DETECT="anull"
+[ "${FF_HAS_SILENCEDETECT:-1}" = "1" ] && AUD_DETECT="silencedetect=noise=-50dB:d=$SILENCE_LIMIT"
 DETECT_STATE="normal"
 AUDIO_STATE="normal"
 DETECT_REASON=""
